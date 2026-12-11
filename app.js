@@ -200,8 +200,8 @@ function faixaEntrada(e) {
   if (!link) return '';
   return `<section class="faixa-entrada" aria-label="Link de entrada dos anúncios">
     <div class="fe-txt"><span class="rotulo">Link de entrada dos anúncios${e.entrada ? '' : ' <em>(sugerido: confirme em Ajustes)</em>'}</span>
-      <a id="fe-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a><span id="fe-utm" hidden>${esc(link + UTM_META)}</span></div>
-    <div class="fe-acoes"><button class="btn principal" data-copiar="fe-link">Copiar link</button><button class="btn" data-copiar="fe-utm" data-rotulo="Copiar com UTMs">Copiar com UTMs</button></div></section>`;
+      <a id="fe-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a><span id="fe-utm" hidden>${esc(UTM_META.slice(1))}</span></div>
+    <div class="fe-acoes"><button class="btn principal" data-copiar="fe-link">Copiar link</button><button class="btn" data-copiar="fe-utm" data-rotulo="Copiar parâmetros">Copiar parâmetros</button></div></section>`;
 }
 
 /* ---------- Visão geral ---------- */
@@ -593,7 +593,7 @@ function telaInstalacao() {
     ...(m === 'cadastro' ? [['Cadastro confirmado', testes.some(r => r.ok)]] : [['Ida ao checkout', testes.some(r => r.ck)]]),
   ];
   const ent = sugestaoEntrada(e);
-  return `${legado(e) ? '<p class="aviso">Este teste usa o rastreio antigo, colado por página. Ele continua funcionando. Os testes novos usam o rastreio universal abaixo.</p>' : ''}
+  return `${guiaCompleto(false, e)}${legado(e) ? '<p class="aviso">Este teste usa o rastreio antigo, colado por página. Ele continua funcionando. Os testes novos usam o rastreio universal abaixo.</p>' : ''}
     <ol class="passos">
     <li><div class="passo-topo"><h3>Rastreio universal no site</h3>${ok(temRastreio)}</div>
       <p>Uma vez só, para todos os testes, presentes e futuros. No WordPress, WPCode › Adicionar snippet › HTML, local <b>rodapé do site inteiro</b>, ativo. Ele só age nas páginas de algum teste ativo. Se já estiver instalado, pule.</p>
@@ -644,6 +644,48 @@ function listaMeta(filtro) {
     ${lista.map(c => `<tr class="${bate(c) ? 'bate' : ''}"><td class="quebra">${esc(c.n)}</td><td>${num(c.k)}</td><td><button class="btn mini" type="button" data-usarmeta="${esc(c.n)}">Usar nome</button></td></tr>`).join('')}
     </tbody></table></div>
     <p class="nota">Lista do Meta atualizada ${ha(M.em)}. ${todas.length > 20 ? `Mostrando 20 de ${todas.length}.` : ''}</p>`;
+}
+
+/* Passo a passo do que se faz fora do painel. Aparece no Novo teste e na Instalação. */
+function guiaCompleto(aberto, e) {
+  const ex = e ? `<b>${esc(e.nome)}</b>` : 'o teste';
+  const p = (t, itens) => `<li><b>${t}</b><ol type="a">${itens.map(i => `<li>${i}</li>`).join('')}</ol></li>`;
+  return `<details class="bloco guia" ${aberto ? 'open' : ''}><summary><b>Passo a passo completo: do zero ao teste rodando</b> <span class="nota">(o que se faz no WordPress, no Meta e na Hotmart)</span></summary>
+    <ol class="guia-passos">
+    ${p('1. Páginas que vão disputar (WordPress)', [
+      'No WordPress, Páginas › passe o mouse na página-base › <b>Duplicar</b> (ou crie com o Elementor). Uma página por variante.',
+      'Em cada uma, ajuste o endereço (slug) para terminar em <code>-a</code>, <code>-b</code>, <code>-c</code>… Ex.: <code>workshop-x-fbads-a</code>. Todas no mesmo site.',
+      'Venda: no botão de compra de cada página, o link da Hotmart leva um <b>sck</b> diferente no fim: <code>?sck=wpe_20270201_fbads_lpa</code> na A, <code>..._lpb</code> na B. É o que identifica a página quando a pessoa compra em outro aparelho.',
+      'Publique e limpe o cache: barra do topo › <b>LiteSpeed Cache › Limpar esta página</b>.',
+      'Nada de código nas páginas: o rastreio universal do Arena já está no site inteiro (WPCode).'])}
+    ${p('2. Cadastrar no Arena (este painel)', [
+      '<b>+ Novo teste</b> › escolha o que conta como conversão, cole os links das páginas (um por linha, a A primeiro), dê nome e, em venda, o sck de cada página.',
+      'Filtro do Meta: o trecho comum aos nomes das campanhas. Ex.: com <code>N4_VENDAS_20270201_WORKSHOP_PE_MDL</code> e <code>N4_RMKT_20270201_WORKSHOP_PE_MDL</code>, use <code>20270201_WORKSHOP_PE_MDL</code>. Pode deixar para depois (Ajustes mostra a lista de campanhas).',
+      'Clique em <b>Criar teste</b>. O painel abre a aba Instalação.'])}
+    ${p('3. Página de entrada (WordPress, 1 vez por teste)', [
+      'Páginas › <b>Adicionar nova</b>. Título interno qualquer; o endereço (slug) é o link dos anúncios. Ex.: <code>workshop-x-fbads</code> (sem a letra).',
+      'No painel da direita, Página › <b>Modelo: Elementor Canvas</b>. Clique em <b>Editar com o Elementor</b>.',
+      'Arraste um widget <b>HTML</b> para a página. Na aba Instalação do Arena, clique em <b>Copiar</b> no código da página de entrada e cole no widget. Só esse widget, nada mais.',
+      'Publique e limpe o cache do LiteSpeed. Se o endereço ficou diferente do sugerido, corrija em Ajustes › Link de entrada.',
+      'Mudar percentuais ou adicionar páginas depois <b>não</b> exige recolar esse código.'])}
+    ${p('4. Anúncios (Meta)', [
+      'O nome das campanhas precisa ter o trecho do filtro (passo 2).',
+      'No anúncio, campo <b>Site</b> (URL do site): botão <b>Copiar link</b> no topo de ${ex}.',
+      'Mais abaixo, <b>Parâmetros de URL</b>: botão <b>Copiar parâmetros</b> no topo de ${ex}. Eles trazem campanha, conjunto e anúncio para os filtros do Arena.',
+      'Nunca use o link das páginas A, B, C direto no anúncio: sem a entrada não há sorteio.'])}
+    ${p('5. Compras (Hotmart, só em teste de venda)', [
+      'Hotmart › Ferramentas › <b>Webhook</b>. Se o produto já está na configuração “Arena coletor”, pule.',
+      'Produto novo: edite a configuração “Arena coletor” e acrescente o produto (eventos: compra aprovada, completa, reembolsada, cancelada e chargeback). A URL do coletor é a mesma para todos os produtos; não troque.',
+      'Salvar. Na Hotmart o envio aparece como “302 / em retentativa”: é normal, o coletor recebe mesmo assim.'])}
+    ${p('6. Teste antes de gastar', [
+      'Abra o link de entrada com <code>?arena=teste</code> no fim, navegue e clique no botão de compra (ou envie o formulário).',
+      'Na aba <b>Instalação</b>, a lista de conferência fica toda verde. Em <b>Saúde do fluxo</b>, nada vermelho.',
+      'Volte o navegador ao normal com <code>?arena=normal</code> e, em <b>Ajustes</b>, apague os registros de teste.'])}
+    ${p('Depois de no ar', [
+      '<b>Distribuição</b>: muda percentuais e adiciona páginas (entram com 0%).',
+      '<b>Ajustes</b>: filtro do Meta, link de entrada, sck, pausar, encerrar e arquivar quando a campanha acabar.',
+      '<b>Saúde do fluxo</b>: avisa página fora do ar, lenta, sem UTM, connect rate baixo, compra sem visitante.'])}
+    </ol></details>`;
 }
 
 /* ---------- Ajustes ---------- */
@@ -745,17 +787,7 @@ function telaEditor() {
   const ent = r.variantes.length ? sugestaoEntrada({variantes: r.variantes}) : '';
   const ocupadas = Object.values(S.exps).filter(e => !e.arquivado).flatMap(e => e.variantes.map(v => ({e, v})));
   const conflito = r.variantes.map(v => ocupadas.find(o => { try { return caminhoDe(o.v.url) === caminhoDe(v.url); } catch { return false; } })).filter(Boolean);
-  return `<details class="bloco guia" ${Object.keys(S.exps).length < 3 ? 'open' : ''}><summary><b>Passo a passo: ligar uma campanha nova sem mexer em código</b></summary>
-      <ol class="guia-passos">
-        <li><b>Antes, fora do Arena:</b> as páginas que vão disputar (A, B, C…) publicadas no WordPress, no mesmo site. Em venda, cada página com o botão da Hotmart levando um <b>sck</b> diferente (ex.: <code>..._lpa</code>, <code>..._lpb</code>). O rastreio universal já está no site inteiro, nada a instalar nas páginas.</li>
-        <li><b>Aqui, nesta tela:</b> escolha o que conta como conversão, cole os links das páginas, dê um nome ao teste e, se já souber, o trecho do nome das campanhas no Meta. Clique em <b>Criar teste</b>.</li>
-        <li><b>Página de entrada (a única cópia e cola):</b> na aba Instalação, copie o código da página de entrada e cole numa página nova do Elementor (modelo Elementor Canvas, só um widget HTML). Ela sorteia a página de cada visitante. Faça uma vez por teste; mudar percentuais ou adicionar páginas depois não exige recolar.</li>
-        <li><b>Confirme o link de entrada</b> em Ajustes, se o endereço da página de entrada for diferente do sugerido. Ele fica no topo do teste para copiar.</li>
-        <li><b>No Meta:</b> use o link de entrada nos anúncios (botão “Copiar com UTMs” no topo já traz os parâmetros).</li>
-        <li><b>Venda (Hotmart):</b> se o produto for novo, inclua-o no webhook “Arena coletor” da Hotmart (Ferramentas › Webhook › editar › produtos). Mesmo link do coletor para todos os produtos.</li>
-        <li><b>Teste antes de rodar:</b> abra o link de entrada com <code>?arena=teste</code> e siga a lista na aba Instalação. Depois apague os registros de teste em Ajustes.</li>
-      </ol>
-      <p class="nota">Depois de no ar: <b>Distribuição</b> muda percentuais e adiciona páginas; <b>Ajustes</b> troca filtro do Meta, link de entrada, sck, pausa, encerra e arquiva; <b>Saúde do fluxo</b> avisa o que está quebrado.</p></details>
+  return `${guiaCompleto(Object.keys(S.exps).length < 3)}
     <section class="bloco passo-novo"><span class="num">1</span><div><h2>O que conta como conversão</h2>
       <div class="opcoes">${Object.entries(M).map(([k, m]) => `<label class="opcao ${r.metrica === k ? 'sel' : ''}"><input type="radio" name="metrica" value="${k}" data-campo="metrica" ${r.metrica === k ? 'checked' : ''}><b>${esc(m.nome)}</b><small>${k === 'cadastro' ? 'Formulário do Elementor. Conta só com a resposta de sucesso do servidor.' : k === 'checkout' ? 'Clique no botão que leva ao checkout (Hotmart ou outro). Resultado mais rápido.' : 'Venda aprovada na Hotmart, devolvida pelo coletor. Mais lenta, mais fiel.'}</small></label>`).join('')}</div></div></section>
     <section class="bloco passo-novo"><span class="num">2</span><div><h2>Páginas que vão disputar</h2>

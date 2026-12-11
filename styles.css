@@ -280,3 +280,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--azul);font-size:14px;
 /* Guia do Novo teste */
 .guia summary{cursor:pointer;color:var(--marinho);font-size:15px}
 .guia-passos{margin:12px 0 10px 20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}
+.guia-passos>li>ol{margin:6px 0 4px 20px;display:flex;flex-direction:column;gap:4px;color:var(--noite)}
+.guia-passos>li>ol li{font-size:13.5px}
+.guia summary .nota{font-weight:400}
+.guia-passos{list-style:none;margin-left:0!important}
