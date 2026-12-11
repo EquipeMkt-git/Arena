@@ -262,3 +262,18 @@ details summary{cursor:pointer;font-weight:600;color:var(--azul);font-size:14px;
   .passo-novo{grid-template-columns:1fr}
   th:first-child,td:first-child{min-width:160px}
 }
+/* Ajustes: lista de campanhas do Meta */
+.largura-toda{grid-column:1/-1}
+.lista-meta{max-height:340px;overflow:auto;border:1px solid var(--linha);border-radius:10px;margin:8px 0 6px}
+.lista-meta table{margin:0}
+.lista-meta th{position:sticky;top:0;background:#fff}
+.lista-meta tr.bate td{background:var(--bom-bg);font-weight:600}
+.btn.mini{padding:4px 10px;font-size:12px;white-space:nowrap}
+.ok-txt{color:var(--bom)}
+/* Link de entrada no topo do teste */
+.faixa-entrada{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid var(--linha);border-left:4px solid var(--ouro);border-radius:var(--raio);padding:14px 18px;margin:-6px 0 18px;box-shadow:var(--sombra)}
+.fe-txt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.fe-txt .rotulo{margin:0}
+.fe-txt em{font-style:normal;color:var(--medio);font-weight:600}
+.fe-txt a{font-weight:700;color:var(--marinho);word-break:break-all;font-size:15px}
+.fe-acoes{display:flex;gap:8px;flex-wrap:wrap}

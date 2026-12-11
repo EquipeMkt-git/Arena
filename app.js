@@ -187,10 +187,22 @@ function principal() {
   return `<header class="topo"><div><p class="sobre">${esc(M.nome)} · janela de ${e.janelaDias} dias${e.arquivado ? ' · arquivado' : ''}</p>
       <h1>${esc(e.nome)}<span class="selo ${esc(c.status)}">${esc(c.status || '')}</span></h1>
       <p class="meta">Métrica principal: ${esc(M.taxa.toLowerCase())}${legado(e) ? ' · <span class="tag-legado">rastreio antigo, por página</span>' : ''}</p></div></header>
+    ${faixaEntrada(e)}
     <div class="abas" role="tablist">${abas.map(([k, r]) => `<button role="tab" aria-selected="${S.aba === k}" data-aba="${k}">${r}</button>`).join('')}</div>
     ${(telas[S.aba] || telaResultados)()}`;
 }
 const legado = e => !S.rotas[e.id] && !DEMO && !e.arquivado;
+const UTM_META = '?utm_source=facebook&utm_medium=pago&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}';
+/* Link de entrada sempre à vista no topo do teste, pronto para copiar para o Meta. */
+function faixaEntrada(e) {
+  if (e.arquivado) return '';
+  const link = e.entrada || sugestaoEntrada(e);
+  if (!link) return '';
+  return `<section class="faixa-entrada" aria-label="Link de entrada dos anúncios">
+    <div class="fe-txt"><span class="rotulo">Link de entrada dos anúncios${e.entrada ? '' : ' <em>(sugerido: confirme em Ajustes)</em>'}</span>
+      <a id="fe-link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a><span id="fe-utm" hidden>${esc(link + UTM_META)}</span></div>
+    <div class="fe-acoes"><button class="btn principal" data-copiar="fe-link">Copiar link</button><button class="btn" data-copiar="fe-utm" data-rotulo="Copiar com UTMs">Copiar com UTMs</button></div></section>`;
+}
 
 /* ---------- Visão geral ---------- */
 function telaGeral() {
@@ -385,7 +397,7 @@ function trafegoDireto(e, flt) {
 /* ---------- Saúde do fluxo ---------- */
 function alertas() {
   const e = atual(); if (!e) return [];
-  return saude({exp: e, cfg: S.cfgs[e.id] || {}, visitas: S.visitas, diretas: S.diretas, erros: S.erros, vendas: S.vendas, psi: S.saude?.psi || {}, meta: S.meta, LIM: LIMITES, metrica: metricaDe(e), agora: Date.now(), ehRobo: provavelRobo, versaoAtual: VERSAO_RASTREIO});
+  return saude({exp: e, cfg: S.cfgs[e.id] || {}, visitas: S.visitas, diretas: S.diretas, erros: S.erros, vendas: S.vendas, psi: S.saude?.psi || {}, meta: S.meta, semFiltroMeta: !e.metaFiltro, LIM: LIMITES, metrica: metricaDe(e), agora: Date.now(), ehRobo: provavelRobo, versaoAtual: VERSAO_RASTREIO});
 }
 
 function telaSaude() {
@@ -537,7 +549,7 @@ const sugestaoEntrada = e => {
 function telaInstalacao() {
   const e = atual(), c = S.cfgs[e.id] || {}, m = metricaDe(e);
   const x = {...e, variantes: e.variantes.map(v => ({...v, peso: c.pesos?.[v.id] ?? 0}))};
-  const utm = '?utm_source=facebook&utm_medium=pago&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}';
+  const utm = UTM_META;
   const testes = Object.values(S.visitas).filter(r => r.x), testesDir = Object.values(S.diretas).filter(r => r.x);
   const ok = b => b ? `<span class="ok-tag">${ICONE.ok} feito</span>` : '<span class="pend-tag">pendente</span>';
   const reais = Object.values(S.visitas).filter(r => !r.x);
@@ -572,6 +584,37 @@ function telaInstalacao() {
   </ol>`;
 }
 
+/* Campanhas do Meta (últimos 7 dias), trazidas pelo coletor uma vez por dia em metaCampanhas. Lidas só quando abre Ajustes. */
+function carregarMetaCampanhas() {
+  if (S.metaCamp !== undefined) return;
+  if (DEMO) { S.metaCamp = S.demoMetaCampanhas || {}; return; }
+  S.metaCamp = null;
+  fb.D.get(fb.D.ref(db, 'metaCampanhas')).then(s => { S.metaCamp = s.val() || {}; atualizaListaMeta(); })
+    .catch(() => { S.metaCamp = {erro: true}; atualizaListaMeta(); });
+}
+function atualizaListaMeta() { const el = $('#lista-meta'), inp = $('#aj-meta'); if (el) el.innerHTML = listaMeta(inp ? inp.value : ''); }
+function listaMeta(filtro) {
+  carregarMetaCampanhas();
+  const M = S.metaCamp;
+  if (M === null) return '<p class="nota">Carregando campanhas do Meta…</p>';
+  if (!M || M.erro || !M.c) return '<p class="nota aviso">Ainda não há lista de campanhas do Meta. O coletor (Apps Script) atualiza uma vez por dia, se <code>META_TOKEN</code> e <code>META_CONTA</code> estiverem nas Propriedades do script. Dá para digitar o filtro mesmo assim.</p>';
+  const f = String(filtro || '').trim().toLowerCase();
+  const todas = Object.values(M.c).sort((a, b) => (b.k || 0) - (a.k || 0));
+  const bate = c => f && String(c.n || '').toLowerCase().includes(f);
+  const batem = todas.filter(bate), cliques = batem.reduce((a, c) => a + (c.k || 0), 0);
+  const outrosTestes = f ? Object.values(S.exps).filter(x => x.id !== S.atual && !x.arquivado && x.metaFiltro && x.metaFiltro.toLowerCase() === f) : [];
+  const resumo = !f ? '<p class="nota">Sem filtro: o connect rate deste teste fica desligado.</p>'
+    : batem.length ? `<p class="nota ok-txt"><b>${batem.length} campanha${batem.length > 1 ? 's batem' : ' bate'}</b> com “${esc(filtro.trim())}”: ${num(cliques)} cliques no link em 7 dias.</p>`
+    : `<p class="nota aviso">Nenhuma campanha com entrega nos últimos 7 dias tem “${esc(filtro.trim())}” no nome. Se a campanha ainda não começou, tudo bem: o coletor passa a somar quando ela rodar.</p>`;
+  const conflito = outrosTestes.length ? `<p class="nota aviso">O teste “${esc(outrosTestes[0].nome)}” usa o mesmo filtro: os cliques serão contados nos dois.</p>` : '';
+  const lista = [...batem, ...todas.filter(c => !bate(c))].slice(0, 20);
+  return `${resumo}${conflito}
+    <div class="lista-meta"><table><thead><tr><th>Campanhas com entrega nos últimos 7 dias</th><th>Cliques</th><th></th></tr></thead><tbody>
+    ${lista.map(c => `<tr class="${bate(c) ? 'bate' : ''}"><td class="quebra">${esc(c.n)}</td><td>${num(c.k)}</td><td><button class="btn mini" type="button" data-usarmeta="${esc(c.n)}">Usar nome</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="nota">Lista do Meta atualizada ${ha(M.em)}. ${todas.length > 20 ? `Mostrando 20 de ${todas.length}.` : ''}</p>`;
+}
+
 /* ---------- Ajustes ---------- */
 function telaAjustes() {
   const e = atual(), c = S.cfgs[e.id] || {};
@@ -581,7 +624,9 @@ function telaAjustes() {
       <div class="grade2">
         <div><label class="rotulo" for="aj-metrica">Métrica principal</label><select id="aj-metrica" class="campo">${Object.entries(METRICAS).map(([k, M]) => `<option value="${k}" ${k === m ? 'selected' : ''}>${esc(M.nome)}</option>`).join('')}</select>
           <p class="nota">Trocar a métrica não apaga dados: o placar passa a comparar outra etapa.</p></div>
-        <div><label class="rotulo" for="aj-meta">Filtro da campanha no Meta</label><input id="aj-meta" class="campo" value="${esc(e.metaFiltro || '')}" placeholder="Ex.: 2027.02.01 WPE"><p class="nota">Texto que aparece no nome das campanhas deste teste. O coletor soma os cliques delas para o connect rate.</p></div>
+        <div class="largura-toda"><label class="rotulo" for="aj-meta">Filtro da campanha no Meta</label><input id="aj-meta" class="campo" value="${esc(e.metaFiltro || '')}" placeholder="Ex.: 2027.02.01 WPE"><p class="nota">Um trecho que aparece no nome de <b>todas</b> as campanhas deste teste (e de nenhuma outra). O coletor soma os cliques delas para o connect rate. Sem maiúsculas e minúsculas: “wpe” e “WPE” dão no mesmo. Clique numa campanha abaixo para usar o nome dela e apague o que for específico.</p>
+          <div id="lista-meta">${listaMeta(e.metaFiltro || '')}</div></div>
+        <div class="largura-toda"><label class="rotulo" for="aj-entrada">Link de entrada dos anúncios</label><input id="aj-entrada" class="campo" value="${esc(e.entrada || sugestaoEntrada(e))}" placeholder="https://…" inputmode="url"><p class="nota">É o link que vai no anúncio do Meta. Aparece no topo do teste para copiar.</p></div>
         <div><label class="rotulo" for="aj-clarity">Projeto do Clarity (id)</label><input id="aj-clarity" class="campo" value="${esc(e.clarity || '')}" placeholder="Ex.: abc12def3"><p class="nota">Só para o atalho “Abrir no Clarity”.</p></div>
         ${m !== 'cadastro' ? `<div><label class="rotulo" for="aj-ck">Endereço do checkout (opcional)</label><input id="aj-ck" class="campo" value="${esc(e.checkout || '')}" placeholder="pay\\.hotmart\\.com"><p class="nota">Padrão: pay.hotmart.com ou link com “checkout”.</p></div>` : ''}
       </div>
@@ -606,7 +651,8 @@ function telaAjustes() {
 async function salvarAjustes() {
   const e = atual(), m = {}, mud = [];
   const val = id => document.getElementById(id)?.value.trim() ?? '';
-  const novo = {metrica: val('aj-metrica'), metaFiltro: val('aj-meta'), clarity: val('aj-clarity')};
+  const novo = {metrica: val('aj-metrica'), metaFiltro: val('aj-meta'), clarity: val('aj-clarity'), entrada: val('aj-entrada')};
+  if (novo.entrada && !/^https:\/\/[^\s]+$/.test(novo.entrada)) return toast('O link de entrada precisa começar com https://', 'erro');
   if (document.getElementById('aj-ck')) novo.checkout = val('aj-ck');
   if (novo.checkout) { try { new RegExp(novo.checkout); } catch { return toast('Endereço do checkout inválido.', 'erro'); } }
   for (const [k, v] of Object.entries(novo)) if ((e[k] || '') !== v) { m[`experimentos/${e.id}/${k}`] = v || null; mud.push(k); }
@@ -644,7 +690,7 @@ async function limparTeste() {
 
 /* ---------- Novo teste ---------- */
 function novoRascunho() {
-  return {nome: '', janelaDias: JANELA_PADRAO, obrigado: '', metrica: 'cadastro', links: '', variantes: []};
+  return {nome: '', janelaDias: JANELA_PADRAO, obrigado: '', metaFiltro: '', metrica: 'cadastro', links: '', variantes: []};
 }
 /* Nome curto a partir do link: …-fbads-a/ vira "LP A"; …-lpd/ vira "LPD". */
 function nomeDoLink(url, i) {
@@ -683,6 +729,7 @@ function telaEditor() {
       <div><label class="rotulo" for="f-nome">Nome do teste</label><input id="f-nome" class="campo" data-campo="nome" value="${esc(r.nome)}" placeholder="Ex.: Workshop PE 2027 · FBADS"></div>
       <div><label class="rotulo" for="f-jan">Janela de atribuição (dias)</label><input id="f-jan" class="campo" type="number" min="1" max="30" data-campo="janelaDias" value="${esc(r.janelaDias)}"></div>
       ${r.metrica === 'cadastro' ? `<div><label class="rotulo" for="f-obr">Página de obrigado (opcional)</label><input id="f-obr" class="campo" data-campo="obrigado" value="${esc(r.obrigado)}" placeholder="https://…" inputmode="url"></div>` : ''}
+      <div><label class="rotulo" for="f-meta">Filtro da campanha no Meta (opcional)</label><input id="f-meta" class="campo" data-campo="metaFiltro" value="${esc(r.metaFiltro || '')}" placeholder="Ex.: 2027.02.01 WPE"><p class="nota">Trecho do nome das campanhas deste teste. Liga o connect rate. Dá para preencher depois em Ajustes, vendo a lista de campanhas.</p></div>
     </div>${ent ? `<p class="nota">Link de entrada sugerido para os anúncios: <b>${esc(ent)}</b></p>` : ''}
     <p class="nota">Todo teste começa com divisão igual. Ajuste depois na aba Distribuição.</p>
     <div class="acoes"><button class="btn principal grande" data-acao="criar">Criar teste e ver instalação</button></div></div></section>`;
@@ -704,6 +751,8 @@ async function criar() {
   r.variantes.forEach((v, i) => { pesos[v.id] = base + (i < 100 - base * n ? 1 : 0); paginas[v.id] = v.url; });
   const agora = Date.now();
   const exp = {id, nome: r.nome.trim(), metrica: r.metrica, janelaDias: Number(r.janelaDias) || JANELA_PADRAO, obrigado: r.metrica === 'cadastro' ? r.obrigado.trim() : '', criadoEm: agora, criadoPor: emailAdm(),
+    ...((r.metaFiltro || '').trim() ? {metaFiltro: r.metaFiltro.trim()} : {}),
+    ...(sugestaoEntrada({variantes: r.variantes}) ? {entrada: sugestaoEntrada({variantes: r.variantes})} : {}),
     variantes: r.variantes.map(v => ({id: v.id, nome: v.nome.trim() || 'Página ' + v.id, url: v.url, ...(v.sck ? {sck: v.sck.trim()} : {})}))};
   const m = {[`experimentos/${id}`]: exp, [`config/${id}`]: {status: 'ativo', pesos, paginas, cfgv: 1, atualizadoEm: agora},
     [`rotas/${id}`]: rotaDe(exp),
@@ -727,12 +776,13 @@ function telaAcesso() {
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('button'); if (!el) return;
   const d = el.dataset;
+  if (d.usarmeta != null) { const inp = $('#aj-meta'); if (inp) { inp.value = d.usarmeta; inp.focus(); atualizaListaMeta(); } return; }
   if (d.exp) { S.atual = d.exp; S.aba = d.ir || 'resultados'; location.hash = d.exp; ligarExperimento(d.exp); window.scrollTo(0, 0); return render(); }
   if (d.aba) { S.aba = d.aba; S.rascunhoPesos = null; if (d.aba === 'geral') { location.hash = ''; carregarResumo(); } window.scrollTo(0, 0); return render(); }
   if (d.copiar) {
     const t = document.getElementById(d.copiar).textContent;
     try { await navigator.clipboard.writeText(t); el.textContent = 'Copiado'; } catch { el.textContent = 'Selecione e use Ctrl+C'; }
-    return setTimeout(() => el.textContent = 'Copiar', 2000);
+    const r0 = d.rotulo || (d.copiar === 'fe-link' ? 'Copiar link' : 'Copiar'); return setTimeout(() => el.textContent = r0, 2000);
   }
   const e = atual();
   switch (d.acao) {
@@ -765,6 +815,7 @@ document.addEventListener('click', async ev => {
 
 document.addEventListener('input', ev => {
   const el = ev.target, d = el.dataset;
+  if (el.id === 'aj-meta') { clearTimeout(S.tMeta); S.tMeta = setTimeout(atualizaListaMeta, 200); return; }
   if (d.peso) { S.rascunhoPesos.pesos[d.peso] = el.value === '' ? '' : Number(el.value); el.nextElementSibling.textContent = el.value + '%'; return atualizaSoma(); }
   if (d.campo && S.rascunho) {
     if (d.var != null) S.rascunho.variantes[Number(d.var)][d.campo] = el.value;
@@ -782,7 +833,7 @@ document.addEventListener('change', ev => {
 /* ---------- Início ---------- */
 if (DEMO) {
   const d = (await import('./demo.js')).dados();
-  Object.assign(S, {exps: d.exps, cfgs: d.cfgs, rotas: d.rotas, demoDados: d.porTeste, admins: d.admins, usuario: {email: 'demo@4blue.com.br'}, admin: true, dadosEm: Date.now()});
+  Object.assign(S, {exps: d.exps, cfgs: d.cfgs, rotas: d.rotas, demoDados: d.porTeste, admins: d.admins, demoMetaCampanhas: d.metaCampanhas, usuario: {email: 'demo@4blue.com.br'}, admin: true, dadosEm: Date.now()});
   const h = location.hash.slice(1);
   if (h && S.exps[h]) { S.atual = h; S.aba = 'resultados'; ligarExperimento(h); }
   await carregarResumo();

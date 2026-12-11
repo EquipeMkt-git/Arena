@@ -53,7 +53,15 @@ export function dados() {
     [id1]: {id: id1, nome: 'Demonstração: captação', metrica: 'cadastro', janelaDias: 7, obrigado: 'https://exemplo.com.br/obrigado/', criadoEm: agora - 7 * dia, variantes: var1},
     [id2]: {id: id2, nome: 'Demonstração: workshop pago', metrica: 'checkout', janelaDias: 7, obrigado: '', criadoEm: agora - 3 * dia, variantes: var2, clarity: 'demo123'},
   };
+  const metaCampanhas = {em: agora - 3 * 36e5, c: {
+    c1: {n: "[2027.02.01] WPE FBADS | Conversão | LP A", k: 1840, g: 912.4},
+    c2: {n: "[2027.02.01] WPE FBADS | Conversão | LP B", k: 1622, g: 870.1},
+    c3: {n: "[2027.02.01] WPE FBADS | Remarketing", k: 410, g: 230},
+    c4: {n: "[PERPETUO] MDL | Prova do Empresário", k: 2250, g: 1100},
+    c5: {n: "[PERPETUO] Pró-labore | Salário de Dono", k: 980, g: 455.5},
+  }};
   return {
+    metaCampanhas,
     exps,
     cfgs: {
       [id1]: {status: 'ativo', pesos: {A: 70, B: 30}, paginas: {A: var1[0].url, B: var1[1].url}, cfgv: 2, atualizadoEm: agora - 2 * dia},

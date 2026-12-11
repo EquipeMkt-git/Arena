@@ -251,6 +251,7 @@ export function saude(ctx) {
   }
 
   /* Meta: conexão do clique no anúncio até a entrada */
+  if (ctx.semFiltroMeta && !exp.arquivado && cfg.status !== 'encerrado') add('info', 'Connect rate desligado', 'Falta o filtro da campanha no Meta. Em Ajustes, escolha na lista as campanhas deste teste: qualquer administrador pode preencher.');
   if (meta) {
     const dias = Object.entries(meta).filter(([d]) => agora - Date.parse(d + 'T12:00:00-03:00') < 7 * DIA);
     const cliques = dias.reduce((a, [, m]) => a + (m.cliques || 0), 0);
