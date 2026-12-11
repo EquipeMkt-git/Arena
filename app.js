@@ -628,6 +628,7 @@ function listaMeta(filtro) {
   carregarMetaCampanhas();
   const M = S.metaCamp;
   if (M === null) return '<p class="nota">Carregando campanhas do Meta…</p>';
+  if (M && M.tokenErro) return `<p class="aviso"><b>O token do Meta parou de funcionar</b> (${ha(M.tokenErroEm)}): ${esc(M.tokenErro)}. Peça ao gestor de tráfego um token novo com permissão ads_read e troque em Apps Script “Arena” › Configurações do projeto › Propriedades do script › <code>META_TOKEN</code>. Sem ele, o connect rate para de atualizar.</p>`;
   if (!M || M.erro || !M.c) return '<p class="nota aviso">Ainda não há lista de campanhas do Meta. O coletor (Apps Script) atualiza uma vez por dia, se <code>META_TOKEN</code> e <code>META_CONTA</code> estiverem nas Propriedades do script. Dá para digitar o filtro mesmo assim.</p>';
   const f = String(filtro || '').trim().toLowerCase();
   const todas = Object.values(M.c).sort((a, b) => (b.k || 0) - (a.k || 0));
