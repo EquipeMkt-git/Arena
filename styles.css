@@ -277,3 +277,6 @@ details summary{cursor:pointer;font-weight:600;color:var(--azul);font-size:14px;
 .fe-txt em{font-style:normal;color:var(--medio);font-weight:600}
 .fe-txt a{font-weight:700;color:var(--marinho);word-break:break-all;font-size:15px}
 .fe-acoes{display:flex;gap:8px;flex-wrap:wrap}
+/* Guia do Novo teste */
+.guia summary{cursor:pointer;color:var(--marinho);font-size:15px}
+.guia-passos{margin:12px 0 10px 20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}

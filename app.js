@@ -510,7 +510,38 @@ function telaDistribuicao() {
         <input class="campo" type="number" min="0" max="100" step="1" aria-label="Percentual da página ${v.id}" data-peso="${v.id}" value="${esc(r[v.id] ?? 0)}"><output>${esc(r[v.id] ?? 0)}%</output></div>`).join('')}
       <p class="soma ${soma === 100 ? 'certo' : 'erro'}" id="soma">Soma: ${soma}%${soma === 100 ? '' : '. Precisa ser 100%.'}</p>
       <div class="acoes"><button class="btn principal" data-acao="salvarPesos">Salvar distribuição</button>
-      <button class="btn" data-acao="igualar">Dividir igualmente</button></div></section>`;
+      <button class="btn" data-acao="igualar">Dividir igualmente</button></div></section>
+    ${e.variantes.length < LETRAS.length && c.status !== 'encerrado' ? `<section class="bloco"><h2>Adicionar página ao teste</h2>
+      <p class="nota">Entra com 0% e sem mexer em quem já está no teste. Depois de adicionar, dê a ela um percentual acima e salve. Não precisa recolar o código da página de entrada: ela lê as páginas do painel a cada visita. A página nova precisa estar publicada, no mesmo site, com o rastreio universal (ele já está no site inteiro).</p>
+      <div class="grade2">
+        <div class="largura-toda"><label class="rotulo" for="np-url">Link da página nova</label><input id="np-url" class="campo" placeholder="https://cont.4blue.com.br/minha-pagina-e/" inputmode="url"></div>
+        <div><label class="rotulo" for="np-nome">Nome curto</label><input id="np-nome" class="campo" placeholder="Ex.: LP E"><p class="nota">Como ela aparece no placar.</p></div>
+        ${metricaDe(e) !== 'cadastro' ? `<div><label class="rotulo" for="np-sck">sck da página</label><input id="np-sck" class="campo" placeholder="ex.: ${esc((e.variantes.map(v => v.sck).filter(Boolean)[0] || 'wpe_20270201_fbads_lpa').replace(/[a-h]$/i, LETRAS[e.variantes.length].toLowerCase()))}"><p class="nota">O mesmo sck que está no link do botão de compra dessa página. Identifica a compra feita em outro aparelho.</p></div>` : ''}
+      </div>
+      <div class="acoes"><button class="btn principal" data-acao="addPagina">Adicionar como página ${LETRAS[e.variantes.length]}</button></div></section>` : ''}`;
+}
+
+async function addPagina() {
+  const e = atual(), c = S.cfgs[e.id] || {};
+  const url = ($('#np-url')?.value || '').trim(), nomeIn = ($('#np-nome')?.value || '').trim(), sck = ($('#np-sck')?.value || '').trim();
+  if (!/^https:\/\/[^\s]+$/.test(url)) return toast('Cole o link completo, começando com https://', 'erro');
+  if (e.variantes.length >= LETRAS.length) return toast('O teste já tem o máximo de 8 páginas.', 'erro');
+  let host, cam; try { host = new URL(url).host; cam = caminhoDe(url); } catch { return toast('Link inválido.', 'erro'); }
+  if (host !== new URL(e.variantes[0].url).host) return toast('A página nova precisa estar no mesmo site das outras (' + new URL(e.variantes[0].url).host + ').', 'erro');
+  if (e.variantes.some(v => caminhoDe(v.url) === cam)) return toast('Essa página já está neste teste.', 'erro');
+  const outro = Object.values(S.exps).find(x => x.id !== e.id && !x.arquivado && x.variantes.some(v => { try { return caminhoDe(v.url) === cam; } catch { return false; } }));
+  if (outro && !confirm('Essa página também está no teste “' + outro.nome + '”. Ela será contada nos dois. Adicionar mesmo assim?')) return;
+  const i = e.variantes.length, L = LETRAS[i], nome = nomeIn || nomeDoLink(url, i);
+  const nova = {id: L, nome, url, ...(sck ? {sck} : {})};
+  const exp2 = {...e, variantes: [...e.variantes, nova]}, agora = Date.now(), m = {};
+  m[`experimentos/${e.id}/variantes/${i}`] = nova;
+  m[`config/${e.id}/paginas/${L}`] = url;
+  m[`config/${e.id}/pesos/${L}`] = 0;
+  m[`config/${e.id}/atualizadoEm`] = agora;
+  if (!e.arquivado) m[`rotas/${e.id}`] = rotaDe(exp2);
+  m[`historico/${e.id}/${idHist()}`] = {quando: agora, por: emailAdm(), tipo: 'ajuste', detalhe: `Página ${L} adicionada: ${nome} (${url})`};
+  try { await gravar(m); S.rascunhoPesos = null; toast(`Página ${L} adicionada com 0%. Dê um percentual a ela e salve a distribuição.`); render(); }
+  catch (err) { toast('Não salvou: ' + err.message, 'erro'); }
 }
 
 function atualizaSoma() {
@@ -714,7 +745,18 @@ function telaEditor() {
   const ent = r.variantes.length ? sugestaoEntrada({variantes: r.variantes}) : '';
   const ocupadas = Object.values(S.exps).filter(e => !e.arquivado).flatMap(e => e.variantes.map(v => ({e, v})));
   const conflito = r.variantes.map(v => ocupadas.find(o => { try { return caminhoDe(o.v.url) === caminhoDe(v.url); } catch { return false; } })).filter(Boolean);
-  return `<section class="bloco passo-novo"><span class="num">1</span><div><h2>O que conta como conversão</h2>
+  return `<details class="bloco guia" ${Object.keys(S.exps).length < 3 ? 'open' : ''}><summary><b>Passo a passo: ligar uma campanha nova sem mexer em código</b></summary>
+      <ol class="guia-passos">
+        <li><b>Antes, fora do Arena:</b> as páginas que vão disputar (A, B, C…) publicadas no WordPress, no mesmo site. Em venda, cada página com o botão da Hotmart levando um <b>sck</b> diferente (ex.: <code>..._lpa</code>, <code>..._lpb</code>). O rastreio universal já está no site inteiro, nada a instalar nas páginas.</li>
+        <li><b>Aqui, nesta tela:</b> escolha o que conta como conversão, cole os links das páginas, dê um nome ao teste e, se já souber, o trecho do nome das campanhas no Meta. Clique em <b>Criar teste</b>.</li>
+        <li><b>Página de entrada (a única cópia e cola):</b> na aba Instalação, copie o código da página de entrada e cole numa página nova do Elementor (modelo Elementor Canvas, só um widget HTML). Ela sorteia a página de cada visitante. Faça uma vez por teste; mudar percentuais ou adicionar páginas depois não exige recolar.</li>
+        <li><b>Confirme o link de entrada</b> em Ajustes, se o endereço da página de entrada for diferente do sugerido. Ele fica no topo do teste para copiar.</li>
+        <li><b>No Meta:</b> use o link de entrada nos anúncios (botão “Copiar com UTMs” no topo já traz os parâmetros).</li>
+        <li><b>Venda (Hotmart):</b> se o produto for novo, inclua-o no webhook “Arena coletor” da Hotmart (Ferramentas › Webhook › editar › produtos). Mesmo link do coletor para todos os produtos.</li>
+        <li><b>Teste antes de rodar:</b> abra o link de entrada com <code>?arena=teste</code> e siga a lista na aba Instalação. Depois apague os registros de teste em Ajustes.</li>
+      </ol>
+      <p class="nota">Depois de no ar: <b>Distribuição</b> muda percentuais e adiciona páginas; <b>Ajustes</b> troca filtro do Meta, link de entrada, sck, pausa, encerra e arquiva; <b>Saúde do fluxo</b> avisa o que está quebrado.</p></details>
+    <section class="bloco passo-novo"><span class="num">1</span><div><h2>O que conta como conversão</h2>
       <div class="opcoes">${Object.entries(M).map(([k, m]) => `<label class="opcao ${r.metrica === k ? 'sel' : ''}"><input type="radio" name="metrica" value="${k}" data-campo="metrica" ${r.metrica === k ? 'checked' : ''}><b>${esc(m.nome)}</b><small>${k === 'cadastro' ? 'Formulário do Elementor. Conta só com a resposta de sucesso do servidor.' : k === 'checkout' ? 'Clique no botão que leva ao checkout (Hotmart ou outro). Resultado mais rápido.' : 'Venda aprovada na Hotmart, devolvida pelo coletor. Mais lenta, mais fiel.'}</small></label>`).join('')}</div></div></section>
     <section class="bloco passo-novo"><span class="num">2</span><div><h2>Páginas que vão disputar</h2>
       <label class="rotulo" for="f-links">Cole os links, um por linha (de 2 a 8). A primeira é a referência.</label>
@@ -722,13 +764,13 @@ function telaEditor() {
       ${r.variantes.length ? `<div class="var-lista">${r.variantes.map((v, i) => `<div class="form-var">${chip(v.id)}
         <input class="campo" aria-label="Nome da página ${v.id}" data-var="${i}" data-campo="nome" value="${esc(v.nome)}">
         <span class="url">${esc(v.url)}</span>
-        ${r.metrica !== 'cadastro' ? `<input class="campo" aria-label="sck da página ${v.id}" data-var="${i}" data-campo="sck" value="${esc(v.sck || '')}" placeholder="sck (opcional)">` : ''}</div>`).join('')}</div>` : ''}
+        ${r.metrica !== 'cadastro' ? `<input class="campo" aria-label="sck da página ${v.id}" data-var="${i}" data-campo="sck" value="${esc(v.sck || '')}" placeholder="sck (opcional)">` : ''}</div>`).join('')}</div>${r.metrica !== 'cadastro' ? '<p class="nota">sck: o mesmo código que está no link do botão da Hotmart de cada página. Identifica a compra quando a pessoa paga em outro aparelho.</p>' : ''}` : ''}
       ${conflito.length ? `<p class="aviso">Atenção: ${conflito.map(o => esc(o.v.nome) + ' já está no teste “' + esc(o.e.nome) + '”').join('; ')}. Uma página em dois testes ativos é contada nos dois.</p>` : ''}
       </div></section>
     <section class="bloco passo-novo"><span class="num">3</span><div><h2>Detalhes</h2><div class="grade2">
-      <div><label class="rotulo" for="f-nome">Nome do teste</label><input id="f-nome" class="campo" data-campo="nome" value="${esc(r.nome)}" placeholder="Ex.: Workshop PE 2027 · FBADS"></div>
-      <div><label class="rotulo" for="f-jan">Janela de atribuição (dias)</label><input id="f-jan" class="campo" type="number" min="1" max="30" data-campo="janelaDias" value="${esc(r.janelaDias)}"></div>
-      ${r.metrica === 'cadastro' ? `<div><label class="rotulo" for="f-obr">Página de obrigado (opcional)</label><input id="f-obr" class="campo" data-campo="obrigado" value="${esc(r.obrigado)}" placeholder="https://…" inputmode="url"></div>` : ''}
+      <div><label class="rotulo" for="f-nome">Nome do teste</label><input id="f-nome" class="campo" data-campo="nome" value="${esc(r.nome)}" placeholder="Ex.: Workshop PE 2027 · FBADS"><p class="nota">Só para a equipe reconhecer o teste no painel.</p></div>
+      <div><label class="rotulo" for="f-jan">Janela de atribuição (dias)</label><input id="f-jan" class="campo" type="number" min="1" max="30" data-campo="janelaDias" value="${esc(r.janelaDias)}"><p class="nota">Até quantos dias depois da primeira visita uma conversão ainda conta para a página. Padrão: ${JANELA_PADRAO}.</p></div>
+      ${r.metrica === 'cadastro' ? `<div><label class="rotulo" for="f-obr">Página de obrigado (opcional)</label><input id="f-obr" class="campo" data-campo="obrigado" value="${esc(r.obrigado)}" placeholder="https://…" inputmode="url"><p class="nota">Se o formulário leva a uma página de obrigado, ela também confirma o cadastro.</p></div>` : ''}
       <div><label class="rotulo" for="f-meta">Filtro da campanha no Meta (opcional)</label><input id="f-meta" class="campo" data-campo="metaFiltro" value="${esc(r.metaFiltro || '')}" placeholder="Ex.: 2027.02.01 WPE"><p class="nota">Trecho do nome das campanhas deste teste. Liga o connect rate. Dá para preencher depois em Ajustes, vendo a lista de campanhas.</p></div>
     </div>${ent ? `<p class="nota">Link de entrada sugerido para os anúncios: <b>${esc(ent)}</b></p>` : ''}
     <p class="nota">Todo teste começa com divisão igual. Ajuste depois na aba Distribuição.</p>
@@ -792,6 +834,7 @@ document.addEventListener('click', async ev => {
     case 'verArquivados': S.verArquivados = !S.verArquivados; return render();
     case 'criar': return criar();
     case 'salvarPesos': return salvarPesos();
+    case 'addPagina': return addPagina();
     case 'igualar': { const n = e.variantes.length, b = Math.floor(100 / n); e.variantes.forEach((v, i) => S.rascunhoPesos.pesos[v.id] = b + (i < 100 - b * n ? 1 : 0)); return render(); }
     case 'pausar': return mudarStatus('pausado', 'pausa');
     case 'retomar': return mudarStatus('ativo', 'retomada');
