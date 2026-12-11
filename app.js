@@ -658,11 +658,12 @@ function guiaCompleto(aberto, e) {
       'Em cada uma, ajuste o endereço (slug) para terminar em <code>-a</code>, <code>-b</code>, <code>-c</code>… Ex.: <code>workshop-x-fbads-a</code>. Todas no mesmo site.',
       'Venda: no botão de compra de cada página, o link da Hotmart leva um <b>sck</b> diferente no fim: <code>?sck=wpe_20270201_fbads_lpa</code> na A, <code>..._lpb</code> na B. É o que identifica a página quando a pessoa compra em outro aparelho.',
       'Publique e limpe o cache: barra do topo › <b>LiteSpeed Cache › Limpar esta página</b>.',
+      'Captação (levantada de mão, sem compra): o formulário tem de ser o <b>widget Formulário do Elementor Pro</b>, com a ação para o ActiveCampaign (Ações após o envio › ActiveCampaign ou Webhook). O Arena conta o cadastro quando o Elementor responde “enviado com sucesso”; se o Active recusar, aparece como erro de integração na Saúde do fluxo. Formulário embutido do próprio Active (código colado) <b>não</b> é contado. Se houver página de obrigado, informe no Novo teste: ela confirma o caminho.',
       'Nada de código nas páginas: o rastreio universal do Arena já está no site inteiro (WPCode).'])}
     ${p('2. Cadastrar no Arena (este painel)', [
       '<b>+ Novo teste</b> › escolha o que conta como conversão, cole os links das páginas (um por linha, a A primeiro), dê nome e, em venda, o sck de cada página.',
       'Filtro do Meta: o trecho comum aos nomes das campanhas. Ex.: com <code>N4_VENDAS_20270201_WORKSHOP_PE_MDL</code> e <code>N4_RMKT_20270201_WORKSHOP_PE_MDL</code>, use <code>20270201_WORKSHOP_PE_MDL</code>. Pode deixar para depois (Ajustes mostra a lista de campanhas).',
-      'Clique em <b>Criar teste</b>. O painel abre a aba Instalação.'])}
+      'Captação: escolha <b>Cadastro confirmado</b> e pule sck e Hotmart. Venda: <b>Clique para o checkout</b> (mais rápido) ou <b>Compra aprovada</b> (mais fiel).', 'Clique em <b>Criar teste</b>. O painel abre a aba Instalação.'])}
     ${p('3. Página de entrada (WordPress, 1 vez por teste)', [
       'Páginas › <b>Adicionar nova</b>. Título interno qualquer; o endereço (slug) é o link dos anúncios. Ex.: <code>workshop-x-fbads</code> (sem a letra).',
       'No painel da direita, Página › <b>Modelo: Elementor Canvas</b>. Clique em <b>Editar com o Elementor</b>.',
