@@ -59,7 +59,7 @@
   function codigoEntradaInline(exp, db) {
     const pag = {}, pesos = {};
     exp.variantes.forEach(v => { pag[v.id] = v.url; pesos[v.id] = Number(v.peso) || 0; });
-    const reserva = JSON.stringify({status: 'ativo', pesos, paginas: pag, cfgv: 0}).replace(/</g, '\\u003c');
+    const reserva = JSON.stringify({status: 'ativo', pesos, paginas: pag, cfgv: Number(exp.cfgv) || 0}).replace(/</g, '\\u003c');
     const rota = JSON.stringify(rotaDe(exp)).replace(/</g, '\\u003c');
     const primeira = exp.variantes[0].url;
     return `<!-- Arena v${VERSAO} · página de entrada · ${exp.id}. Não precisa recolar ao mudar percentuais no painel. -->

@@ -214,7 +214,13 @@ export function saude(ctx) {
 
   /* Página de entrada */
   const comTv = ult7.filter(r => r.tv);
-  if (comTv.length >= 30 && comTv.filter(r => r.res).length / comTv.length > LIM.usoReserva) add('alerta', 'A entrada está sorteando sem ler o banco', `${pct(comTv.filter(r => r.res).length / comTv.length)} das entradas usaram a configuração guardada porque o banco não respondeu em 1,2 s. Mudanças de distribuição demoram a valer para essas pessoas.`);
+  const comRes = comTv.filter(r => r.res);
+  if (comTv.length >= 30 && comRes.length / comTv.length > LIM.usoReserva) {
+    /* A reserva é a distribuição embutida no código colado na página de entrada. Código antigo grava cfgv 0 = a distribuição da criação (v1). */
+    const vReserva = Math.max(...comRes.map(r => r.cfgv || 1)), vAtual = cfg.cfgv || 1, taxa = pct(comRes.length / comTv.length);
+    if (vReserva >= vAtual) add('info', `${taxa} das entradas usaram a reserva, sem efeito hoje`, `O banco demorou mais de 1,2 s para responder (comum no celular, pelo navegador do Facebook), e a página de entrada usou a distribuição embutida no código. Ela é igual à atual (v${vAtual}), então o sorteio e os números não mudam. Só passa a importar se a distribuição mudar.`);
+    else add('alerta', `${taxa} das entradas ainda seguem a distribuição antiga`, `Quando o banco demora mais de 1,2 s, a página de entrada usa a distribuição embutida no código (v${vReserva}), e a atual é a v${vAtual}. Para valer para todos, recole o código da página de entrada (aba Instalação, passo 2): ele já vem com a distribuição nova.`);
+  }
   if (ult7.length >= 30 && ult7.some(r => !r.tv) && comTv.length < ult7.length * 0.5) add('info', 'Página de entrada com código antigo', 'Recole o código da página de entrada (aba Instalação) para ganhar os alertas de conexão.');
   if (ult7.length >= 30 && ult7.filter(r => !r.src).length / ult7.length > LIM.semUtm) add('alerta', `${pct(ult7.filter(r => !r.src).length / ult7.length)} das visitas chegam sem UTM`, 'Os anúncios estão sem os parâmetros de URL. Sem eles não dá para filtrar por campanha nem cruzar com o Meta.');
 

@@ -558,7 +558,7 @@ async function salvarPesos() {
   const cfgv = c.cfgv + 1, agora = Date.now(), m = {};
   m[`config/${e.id}/pesos`] = pesos; m[`config/${e.id}/cfgv`] = cfgv; m[`config/${e.id}/atualizadoEm`] = agora;
   m[`historico/${e.id}/${idHist()}`] = {quando: agora, por: emailAdm(), tipo: 'distribuicao', cfgv, de: {pesos: c.pesos}, para: {pesos}};
-  try { await gravar(m); S.rascunhoPesos = null; toast('Distribuição salva. Já vale para novos visitantes.'); render(); }
+  try { await gravar(m); S.rascunhoPesos = null; const vis = Object.values(S.visitas).filter(r => r.tv && !r.x), res = vis.filter(r => r.res).length; toast(vis.length >= 30 && res / vis.length > 0.1 ? `Distribuição salva. ${pct(res / vis.length, 0)} das entradas usam a distribuição embutida na página de entrada quando o banco demora: recole o código dela (aba Instalação) para a mudança valer para todos.` : 'Distribuição salva. Já vale para novos visitantes.'); render(); }
   catch (err) { toast('Não salvou: ' + err.message, 'erro'); }
 }
 
@@ -579,7 +579,7 @@ const sugestaoEntrada = e => {
 
 function telaInstalacao() {
   const e = atual(), c = S.cfgs[e.id] || {}, m = metricaDe(e);
-  const x = {...e, variantes: e.variantes.map(v => ({...v, peso: c.pesos?.[v.id] ?? 0}))};
+  const x = {...e, cfgv: c.cfgv, variantes: e.variantes.map(v => ({...v, peso: c.pesos?.[v.id] ?? 0}))};
   const utm = UTM_META;
   const testes = Object.values(S.visitas).filter(r => r.x), testesDir = Object.values(S.diretas).filter(r => r.x);
   const ok = b => b ? `<span class="ok-tag">${ICONE.ok} feito</span>` : '<span class="pend-tag">pendente</span>';
